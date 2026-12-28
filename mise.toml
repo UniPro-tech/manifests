@@ -17,6 +17,7 @@ dir = "{{config_root}}"
 description = "開発環境をセットアップ"
 run = '''
   uv sync --locked
+  mise setup-crds
 '''
 
 [tasks.fmt]

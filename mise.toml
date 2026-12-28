@@ -1,0 +1,40 @@
+[tools]
+age = "latest"
+dyff = "latest"
+helm = "latest"
+ksops = "latest"
+kubeconform = "latest"
+kubectl = "latest"
+kustomize = "latest"
+prettier = "latest"
+sops = "latest"
+yamllint = "latest"
+yq = "latest"
+uv = "latest"
+
+[tasks.setup]
+dir = "{{config_root}}"
+description = "開発環境をセットアップ"
+run = '''
+  uv sync --locked
+'''
+
+[tasks.fmt]
+dir = "{{cwd}}"
+description = "Prettier でファイルをフォーマット"
+usage = '''
+  arg "<dir>" help="対象ディレクトリ" default="."
+'''
+run = '''
+  prettier --write "${usage_dir?}"
+'''
+
+[tasks.lint]
+dir = "{{cwd}}"
+description = "yamllint でファイルを検査"
+usage = '''
+  arg "<dir>" help="対象ディレクトリ" default="."
+'''
+run = '''
+  yamllint "${usage_dir?}"
+'''

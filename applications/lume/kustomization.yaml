@@ -4,3 +4,8 @@ kind: Kustomization
 resources:
   - app
   - livekit
+
+images:
+- name: lume
+  newName: ghcr.io/UniPro-tech/lume-app
+  newTag: 0.4.0

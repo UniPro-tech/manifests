@@ -23,7 +23,7 @@ spec:
             - name: UNIQUE_ISSUER
               value: "https://auth.uniproject.jp"
             - name: LIVEKIT_API_URL
-              value: "http://livekit-api:7880"
+              value: "http://livekit:7880"
             - name: LIVEKIT_API_KEY
               value: lumesystem
             - name: LIVEKIT_WS_URL

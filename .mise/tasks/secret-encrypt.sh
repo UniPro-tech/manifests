@@ -10,7 +10,7 @@ if [ "$#" -ne 1 ]; then
 fi
 
 input_path="$1"
-output_path="${input_file%.*}.enc.yaml"
+output_path="${input_path%.*}.enc.yaml"
 
 sops --encrypt --config "$MISE_PROJECT_ROOT/.sops.yaml" --output "${output_path}" "${input_path}"
-rm "${input_file}"
+rm "${input_path}"

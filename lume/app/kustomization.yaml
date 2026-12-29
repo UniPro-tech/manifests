@@ -1,5 +1,5 @@
 resources:
-  - deployment.yaml
   - service.yaml
   - cnpg.yaml
   - httproute.yaml
+  #- deployment.yaml

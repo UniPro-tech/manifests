@@ -1,25 +1,15 @@
 apiVersion: v1
 kind: Service
 metadata:
-  name: livekit-api
+  name: livekit
 spec:
-  type: ClusterIP
+  type: LoadBalancer
   selector:
     app: lume-livekit
   ports:
     - name: api
       port: 7880
       targetPort: 7880
----
-apiVersion: v1
-kind: Service
-metadata:
-  name: livekit-rtc
-spec:
-  type: LoadBalancer
-  selector:
-    app: lume-livekit
-  ports:
     - name: tcp-port
       protocol: TCP
       port: 7881

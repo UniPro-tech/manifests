@@ -1,6 +1,0 @@
-resources:
-  - service.yaml
-  - cnpg.yaml
-  - httproute.yaml
-  - deployment.yaml
-  - secret.enc.yaml

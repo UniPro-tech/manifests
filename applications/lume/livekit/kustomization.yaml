@@ -2,4 +2,4 @@ resources:
   - service.yaml
   - httproute.yaml
   - deployment.yaml
-  - secret.yaml
+  - secret.enc.yaml

@@ -11,6 +11,7 @@ spec:
       labels:
         app: lume-livekit
     spec:
+      enableServiceLinks: false
       containers:
         - name: lume-livekit
           image: livekit/livekit-server:v1.14.1

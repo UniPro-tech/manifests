@@ -14,6 +14,9 @@ spec:
       containers:
         - name: lume-livekit
           image: livekit/livekit-server:v1.14.1
+          envFrom:
+            - secretRef:
+                name: livekit-api-key
           env:
             - name: LIVEKIT_CONFIG
               value: |

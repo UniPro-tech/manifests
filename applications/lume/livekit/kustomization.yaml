@@ -1,4 +1,5 @@
 resources:
   - service.yaml
   - httproute.yaml
-  #- deployment.yaml
+  - deployment.yaml
+  - secret.yaml

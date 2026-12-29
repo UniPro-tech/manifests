@@ -14,6 +14,25 @@ spec:
       containers:
         - name: lume-frontend
           image: ghcr.io/unipro-tech/lume-app:0.3.0
+          envFrom:
+            - secretRef:
+                name: lume-secret
+          env:
+            - name: BETTER_AUTH_URL
+              value: "https://lume.uniproject.jp"
+            - name: UNIQUE_ISSUER
+              value: "https://auth.uniproject.jp"
+            - name: LIVEKIT_API_URL
+              value: "http://livekit-api:7880"
+            - name: LIVEKIT_API_KEY
+              value: lumesystem
+            - name: LIVEKIT_WS_URL
+              value: ws://livekit-lume.uniproject.jp:7880
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: postgresql-storage-class-app
+                  key: uri
           resources:
             requests:
               cpu: "500m"

@@ -11,7 +11,7 @@ spec:
   commonMetadata:
     labels:
       repo-from: unipro-tech--manifests
-  pathPattern: "@monorepo/{app}/kustomization.yaml"
+  pathPattern: "@monorepo/{app}"
   artifacts:
     - name: "{app}"
       copy:

@@ -1,0 +1,25 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+spec:
+  selector:
+    matchLabels:
+      app: lume-frontend
+  template:
+    metadata:
+      labels:
+        app: lume-frontend
+    spec:
+      containers:
+        - name: lume-frontend
+          image: ghcr.io/unipro-tech/lume-app:0.3.0
+          resources:
+            requests:
+              cpu: "500m"
+              memory: "256Mi"
+            limits:
+              cpu: "1500m"
+              memory: "1Gi"
+          ports:
+            - containerPort: 5173

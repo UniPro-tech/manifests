@@ -1,0 +1,40 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: livekit
+spec:
+  selector:
+    matchLabels:
+      app: lume-livekit
+  template:
+    metadata:
+      labels:
+        app: lume-livekit
+    spec:
+      containers:
+        - name: lume-livekit
+          image: livekit/livekit-server:v1.14.1
+          env:
+            - name: LIVEKIT_CONFIG
+              value: |
+                port: 7880
+                rtc:
+                  use_external_ip: true
+                  tcp_port: 7881
+                  udp_port: 7882
+                room:
+                  auto_create: false
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "500m"
+            limits:
+              memory: "1536Mi"
+              cpu: "1750m"
+          ports:
+            - name: api
+              containerPort: 7880
+            - name: tcp-port
+              containerPort: 7881
+            - name: udp-port
+              containerPort: 7882

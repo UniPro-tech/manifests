@@ -15,7 +15,6 @@ spec:
         - key: app
           operator: NotIn
           values:
-            - ".mise"
             - "resources"
             - "flux-operator"
   filter:

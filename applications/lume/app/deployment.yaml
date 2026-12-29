@@ -27,7 +27,7 @@ spec:
             - name: LIVEKIT_API_KEY
               value: lumesystem
             - name: LIVEKIT_WS_URL
-              value: ws://livekit-lume.uniproject.jp:7880
+              value: wss://livekit-lume.uniproject.jp:7880
             - name: DATABASE_URL
               valueFrom:
                 secretKeyRef:

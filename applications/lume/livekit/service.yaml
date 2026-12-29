@@ -4,6 +4,7 @@ metadata:
   name: livekit
 spec:
   type: LoadBalancer
+  ipFamilyPolicy: RequireDualStack
   selector:
     app: lume-livekit
   ports:

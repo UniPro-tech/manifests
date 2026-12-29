@@ -1,18 +1,22 @@
 apiVersion: fluxcd.controlplane.io/v1
 kind: ResourceSetInputProvider
 metadata:
-  name: repo-directories
+  name: input-provider
   namespace: flux-system
 spec:
-  type: GitDirectory
-  url: https://github.com
-  defaultValues:
-    branch: main
-  gitDirectory:
-    includePaths:
-      - "*"
-    excludePaths:
-      - "resources"
-      - ".github"
-      - "flux-operator"
-      - ".mise"
+  type: ExternalArtifact
+  selectors:
+    - matchExpressions:
+        - key: repo-from
+          operator: In
+          values: [unipro-tech--manifests]
+        - key: app
+          operator: Exists
+        - key: app
+          operator: NotIn
+          values:
+            - ".mise"
+            - "resources"
+            - "flux-operator"
+  filter:
+    limit: 500

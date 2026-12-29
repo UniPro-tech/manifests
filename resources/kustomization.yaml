@@ -1,3 +1,4 @@
 resources:
   - resource-set.yaml
   - input-provider.yaml
+  - artifact-generator.yaml

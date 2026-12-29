@@ -30,3 +30,7 @@ spec:
           name: << inputs.name >>
         path: ./
         targetNamespace: << inputs.app >>
+      decryption:
+        provider: sops
+        secretRef:
+          name: sops-age

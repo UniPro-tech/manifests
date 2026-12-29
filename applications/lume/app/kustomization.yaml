@@ -7,3 +7,7 @@ resources:
   - httproute.yaml
   - deployment.yaml
   - secret.enc.yaml
+
+images:
+  - name: ghcr.io/UniPro-tech/lume-app
+    newTag: 0.4.0

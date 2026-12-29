@@ -1,0 +1,28 @@
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSet
+metadata:
+  name: applications
+  namespace: flux-system
+spec:
+  inputsFrom:
+    - apiVersion: fluxcd.controlplane.io/v1
+      kind: ResourceSetInputProvider
+      name: repo-directories
+  resources:
+    - apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: << inputs.id >>
+    - apiVersion: kustomize.toolkit.fluxcd.io/v1
+      kind: Kustomization
+      metadata:
+        name: << inputs.id >>
+        namespace: flux-system
+      spec:
+        interval: 5m
+        prune: true
+        targetNamespace: << inputs.id >>
+        sourceRef:
+          kind: GitRepository
+          name: flux-system
+        path: ./<< inputs.path >>

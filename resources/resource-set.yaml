@@ -20,7 +20,7 @@ spec:
         name: << inputs.app >>
         namespace: flux-system
       spec:
-        interval: 30m
+        interval: 5m
         retryInterval: 5m
         timeout: 5m
         prune: true

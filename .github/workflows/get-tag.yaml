@@ -4,7 +4,7 @@ on:
   workflow_call:
     outputs:
       tags:
-        description: Associated tags
+        description: 紐ついたタグ一覧 (改行区切り)
         value: ${{ jobs.handler.outputs.tags }}
 
 jobs:

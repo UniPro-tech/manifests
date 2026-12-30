@@ -44,7 +44,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPOSITORY: ${{ github.repository }}
           BUILD_WORKFLOW: ${{ inputs.build-workflow }}
-          TAG: ${{ inputs.tag }}
+          EXPECTED_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
 
@@ -54,30 +54,42 @@ jobs:
           fi
 
           echo "Waiting for build workflow: $BUILD_WORKFLOW"
+          echo "Expected commit: $EXPECTED_SHA"
 
-          RUN_ID="$(
-            gh run list \
-              --repo "$GH_REPOSITORY" \
-              --workflow "$BUILD_WORKFLOW" \
-              --branch main \
-              --limit 20 \
-              --json databaseId,headSha,status,conclusion \
-              --jq '
-                [
-                  .[]
-                  | select(.status != "completed")
-                ]
-                | first
-                | .databaseId // empty
-              '
-          )"
+          RUN_ID=""
+
+          # Wait up to 5 minutes for the build workflow to appear.
+          for attempt in $(seq 1 60); do
+            RUN_ID="$(
+              gh run list \
+                --repo "$GH_REPOSITORY" \
+                --workflow "$BUILD_WORKFLOW" \
+                --limit 50 \
+                --json databaseId,headSha,status,conclusion \
+                --jq "
+                  [
+                    .[]
+                    | select(.headSha == \"$EXPECTED_SHA\")
+                  ]
+                  | first
+                  | .databaseId // empty
+                "
+            )"
+
+            if [[ -n "$RUN_ID" ]]; then
+              break
+            fi
+
+            echo "Build workflow not found yet (${attempt}/60)."
+            sleep 5
+          done
 
           if [[ -z "$RUN_ID" ]]; then
-            echo "::error::No running build workflow found"
+            echo "::error::No matching build workflow found for commit $EXPECTED_SHA"
             exit 1
           fi
 
-          echo "Waiting for workflow run: $RUN_ID"
+          echo "Found build workflow run: $RUN_ID"
 
           if ! gh run watch "$RUN_ID" \
             --repo "$GH_REPOSITORY" \

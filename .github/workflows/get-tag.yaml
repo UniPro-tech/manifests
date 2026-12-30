@@ -1,0 +1,44 @@
+name: Get Linked Tag
+
+on:
+  workflow_call:
+    outputs:
+      tags:
+        description: Associated tags
+        value: ${{ jobs.handler.outputs.tags }}
+
+jobs:
+  handler:
+    runs-on: ubuntu-latest
+
+    permissions:
+      actions: read
+      contents: read
+
+    outputs:
+      tags: ${{ steps.tags.outputs.tags }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Get associated tags
+        id: tags
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            tags="${GITHUB_REF_NAME}"
+          else
+            tags=$(git tag --points-at "${GITHUB_SHA}")
+          fi
+
+          {
+            echo "tags<<EOF"
+            echo "$tags"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+          echo "Associated tags:"
+          echo "$tags"

@@ -1,0 +1,9 @@
+{
+  "entries": [
+    {
+      "repository": "UniPro-tech/lume-app",
+      "kustomizations": ["applications/lume/app/kustomization.yaml"],
+      "images": ["ghcr.io/unipro-tech/lume-app"]
+    }
+  ]
+}

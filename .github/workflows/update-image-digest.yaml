@@ -1,0 +1,208 @@
+name: Update Image Digest
+
+on:
+  workflow_call:
+    inputs:
+      kustomization:
+        description: Kustomization file path
+        required: true
+        type: string
+      image:
+        description: GHCR image name (newName)
+        required: true
+        type: string
+      tag:
+        description: Image tag to resolve
+        required: true
+        type: string
+    secrets:
+      MANIFESTS_APP_ID:
+        required: true
+      MANIFESTS_APP_PRIVATE_KEY:
+        required: true
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Validate inputs
+        env:
+          KUSTOMIZATION: ${{ inputs.kustomization }}
+          IMAGE: ${{ inputs.image }}
+          TAG: ${{ inputs.tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          [[ "$KUSTOMIZATION" =~ ^applications/[a-zA-Z0-9._/-]+/kustomization\.yaml$ ]] || {
+            echo "::error::Invalid kustomization path"
+            exit 1
+          }
+
+          [[ "$KUSTOMIZATION" != *".."* ]] || {
+            echo "::error::Path traversal is not allowed"
+            exit 1
+          }
+
+          [[ "$IMAGE" =~ ^ghcr\.io/[a-z0-9._/-]+$ ]] || {
+            echo "::error::Invalid GHCR image name"
+            exit 1
+          }
+
+          [[ "$TAG" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$ ]] || {
+            echo "::error::Invalid image tag"
+            exit 1
+          }
+
+      - name: Checkout manifests
+        uses: actions/checkout@v4
+        with:
+          repository: UniPro-tech/manifests
+          ref: main
+          path: manifests
+          token: ${{ github.token }}
+
+      - name: Validate allowlist
+        working-directory: manifests
+        env:
+          CALLER_REPOSITORY: ${{ github.repository }}
+          KUSTOMIZATION: ${{ inputs.kustomization }}
+          IMAGE: ${{ inputs.image }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          ALLOWLIST=".github/image-updater-allowlist.json"
+
+          test -f "$ALLOWLIST" || {
+            echo "::error::Allowlist not found"
+            exit 1
+          }
+
+          COUNT=$(jq \
+            --arg repo "$CALLER_REPOSITORY" \
+            '[.entries[] | select(.repository == $repo)] | length' \
+            "$ALLOWLIST")
+
+          if [ "$COUNT" != "1" ]; then
+            echo "::error::Repository is not allowed or has duplicate entries"
+            exit 1
+          fi
+
+          KUSTOMIZATION_ALLOWED=$(jq -r \
+            --arg repo "$CALLER_REPOSITORY" \
+            --arg path "$KUSTOMIZATION" \
+            '[.entries[] | select(.repository == $repo)][0]
+              | .kustomizations | index($path) != null' \
+            "$ALLOWLIST")
+
+          if [ "$KUSTOMIZATION_ALLOWED" != "true" ]; then
+            echo "::error::Kustomization is not allowed: $KUSTOMIZATION"
+            exit 1
+          fi
+
+          IMAGE_ALLOWED=$(jq -r \
+            --arg repo "$CALLER_REPOSITORY" \
+            --arg image "$IMAGE" \
+            '[.entries[] | select(.repository == $repo)][0]
+              | .images | index($image) != null' \
+            "$ALLOWLIST")
+
+          if [ "$IMAGE_ALLOWED" != "true" ]; then
+            echo "::error::Image is not allowed: $IMAGE"
+            exit 1
+          fi
+
+          test -f "$KUSTOMIZATION" || {
+            echo "::error::Kustomization file not found"
+            exit 1
+          }
+
+      - name: Install crane
+        uses: imjasonh/setup-crane@v0.4
+
+      - name: Resolve image digest
+        id: digest
+        env:
+          IMAGE: ${{ inputs.image }}
+          TAG: ${{ inputs.tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          DIGEST=$(crane digest "${IMAGE}:${TAG}")
+
+          [[ "$DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]] || {
+            echo "::error::Invalid image digest"
+            exit 1
+          }
+
+          echo "digest=$DIGEST" >> "$GITHUB_OUTPUT"
+
+      - name: Create GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.MANIFESTS_APP_ID }}
+          private-key: ${{ secrets.MANIFESTS_APP_PRIVATE_KEY }}
+          owner: UniPro-tech
+          repositories: manifests
+          permission-contents: write
+
+      - name: Update Kustomization
+        working-directory: manifests
+        env:
+          IMAGE: ${{ inputs.image }}
+          DIGEST: ${{ steps.digest.outputs.digest }}
+          KUSTOMIZATION: ${{ inputs.kustomization }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          MATCH_COUNT=$(yq \
+            '[.images[] | select(.newName == strenv(IMAGE))] | length' \
+            "$KUSTOMIZATION")
+
+          if [ "$MATCH_COUNT" != "1" ]; then
+            echo "::error::Expected exactly one matching image, found $MATCH_COUNT"
+            exit 1
+          fi
+
+          yq -i '
+            (.images[] | select(.newName == strenv(IMAGE))) |= (
+              .digest = strenv(DIGEST) |
+              del(.newTag)
+            )
+          ' "$KUSTOMIZATION"
+
+      - name: Commit and push
+        working-directory: manifests
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          IMAGE: ${{ inputs.image }}
+          TAG: ${{ inputs.tag }}
+          DIGEST: ${{ steps.digest.outputs.digest }}
+          KUSTOMIZATION: ${{ inputs.kustomization }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          git config user.name "manifests-image-updater[bot]"
+          git config user.email "manifests-image-updater[bot]@users.noreply.github.com"
+
+          git add "$KUSTOMIZATION"
+
+          if git diff --cached --quiet; then
+            echo "No changes required."
+            exit 0
+          fi
+
+          git commit -m "chore: update ${IMAGE} to ${DIGEST}"
+
+          git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" \
+            push origin HEAD:main

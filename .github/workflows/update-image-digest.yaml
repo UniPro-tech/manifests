@@ -15,6 +15,13 @@ on:
         description: Image tag to resolve
         required: true
         type: string
+      build-workflow:
+        description: |
+          Docker Build and Push workflow's ID
+          Wait until finish the workflow
+        type: string
+        required: false
+        default: ""
 
 permissions: {}
 
@@ -26,9 +33,61 @@ jobs:
     permissions:
       contents: read
       packages: read
+      actions: read
       id-token: write
 
     steps:
+      - name: Wait for Docker Build and Push workflow
+        shell: bash
+        if: inputs.build-workflow != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPOSITORY: ${{ github.repository }}
+          BUILD_WORKFLOW: ${{ inputs.build-workflow }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+
+          if [[ ! "$BUILD_WORKFLOW" =~ ^[A-Za-z0-9._/-]+\.ya?ml$ ]]; then
+            echo "::error::Invalid build workflow path: $BUILD_WORKFLOW"
+            exit 1
+          fi
+
+          echo "Waiting for build workflow: $BUILD_WORKFLOW"
+
+          RUN_ID="$(
+            gh run list \
+              --repo "$GH_REPOSITORY" \
+              --workflow "$BUILD_WORKFLOW" \
+              --branch main \
+              --limit 20 \
+              --json databaseId,headSha,status,conclusion \
+              --jq '
+                [
+                  .[]
+                  | select(.status != "completed")
+                ]
+                | first
+                | .databaseId // empty
+              '
+          )"
+
+          if [[ -z "$RUN_ID" ]]; then
+            echo "::error::No running build workflow found"
+            exit 1
+          fi
+
+          echo "Waiting for workflow run: $RUN_ID"
+
+          if ! gh run watch "$RUN_ID" \
+            --repo "$GH_REPOSITORY" \
+            --exit-status; then
+            echo "::error::Docker Build and Push workflow failed"
+            exit 1
+          fi
+
+          echo "Docker Build and Push workflow completed successfully."
+
       - name: Validate inputs
         shell: bash
         env:

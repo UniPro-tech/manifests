@@ -1,9 +1,17 @@
 {
   "entries": [
     {
-      "repository": "UniPro-tech/lume-app",
-      "kustomizations": ["applications/lume/app/kustomization.yaml"],
-      "images": ["ghcr.io/unipro-tech/lume-app"]
+      "repository": "UniPro-tech/lume",
+      "repositoryId": 1494008171,
+      "publishWorkflow": ".github/workflows/publish.yaml",
+      "kustomizations": [
+        "applications/lume/app/kustomization.yaml",
+        "applications/lume/worker/kustomization.yaml"
+      ],
+      "images": [
+        "ghcr.io/unipro-tech/lume-app",
+        "ghcr.io/unipro-tech/lume-worker"
+      ]
     }
   ]
 }

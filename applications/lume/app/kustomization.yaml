@@ -11,4 +11,4 @@ resources:
 images:
   - name: lume-app
     newName: ghcr.io/unipro-tech/lume-app
-    newTag: 0.5.0
+    newTag: 0.7.3

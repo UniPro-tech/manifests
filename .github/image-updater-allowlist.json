@@ -1,9 +1,9 @@
 {
   "entries": [
     {
-      "repository": "UniPro-tech/lume",
+      "repository": "UniPro-tech/Lume",
       "repositoryId": 1494008171,
-      "publishWorkflow": ".github/workflows/publish.yaml",
+      "publishWorkflow": ".github/workflows/update-manifests.yml",
       "kustomizations": [
         "applications/lume/app/kustomization.yaml",
         "applications/lume/worker/kustomization.yaml"

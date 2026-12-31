@@ -7,14 +7,23 @@ on:
         description: Kustomization file path
         required: true
         type: string
+
       image:
-        description: GHCR image name
+        description: Full container image name including registry
         required: true
         type: string
+
       tag:
         description: Image tag to resolve
         required: true
         type: string
+
+      harbor-username:
+        description: Harbor username or robot account name
+        required: false
+        type: string
+        default: ""
+
       build-workflow:
         description: |
           Docker Build and Push workflow's ID
@@ -22,21 +31,29 @@ on:
         type: string
         required: false
         default: ""
+
       build-initial-delay:
         description: Initial delay before checking build workflow (seconds)
         type: number
         required: false
         default: 10
+
       build-poll-interval:
         description: Interval between build workflow checks (seconds)
         type: number
         required: false
         default: 5
+
       build-timeout:
         description: Maximum wait time for build workflow (seconds)
         type: number
         required: false
         default: 300
+
+    secrets:
+      harbor-token:
+        description: Harbor robot account token
+        required: false
 
 permissions: {}
 
@@ -157,6 +174,8 @@ jobs:
           KUSTOMIZATION: ${{ inputs.kustomization }}
           IMAGE: ${{ inputs.image }}
           TAG: ${{ inputs.tag }}
+          HARBOR_USERNAME: ${{ inputs.harbor-username }}
+          HARBOR_TOKEN: ${{ secrets.harbor-token }}
         run: |
           set -euo pipefail
 
@@ -171,9 +190,31 @@ jobs:
           fi
 
           if [[ ! "$TAG" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$ ]]; then
-            echo "::error::Invalid image tag: $TAG"
+            echo "::error::Invalid image tag"
             exit 1
           fi
+
+          if [[ ! "$IMAGE" =~ ^(ghcr\.io|registry\.uniproject\.jp)/[a-zA-Z0-9._/-]+$ ]]; then
+            echo "::error::Unsupported image: $IMAGE"
+            exit 1
+          fi
+
+          REGISTRY="${IMAGE%%/*}"
+
+          case "$REGISTRY" in
+            ghcr.io)
+              ;;
+            registry.uniproject.jp)
+              if [[ -z "$HARBOR_USERNAME" || -z "$HARBOR_TOKEN" ]]; then
+                echo "::error::Harbor username and token are required"
+                exit 1
+              fi
+              ;;
+            *)
+              echo "::error::Unsupported registry: $REGISTRY"
+              exit 1
+              ;;
+          esac
 
       - name: Create GitHub App token
         id: app-token
@@ -210,7 +251,7 @@ jobs:
             exit 1
           fi
 
-          jq -e \
+          if ! jq -e \
             --arg repository "$CALLER_REPOSITORY" \
             --arg repository_id "$CALLER_REPOSITORY_ID" \
             --arg workflow_ref "$CALLER_WORKFLOW_REF" \
@@ -248,9 +289,7 @@ jobs:
                 | index($image) != null
               )
             end
-            ' "$ALLOWLIST" > /dev/null
-
-          if [[ $? -ne 0 ]]; then
+            ' "$ALLOWLIST" > /dev/null; then
             echo "::error::Caller or requested update is not allowed"
             exit 1
           fi
@@ -279,19 +318,42 @@ jobs:
           TAG: ${{ inputs.tag }}
           GITHUB_TOKEN: ${{ github.token }}
           GITHUB_ACTOR: ${{ github.actor }}
+          HARBOR_USERNAME: ${{ inputs.harbor-username }}
+          HARBOR_TOKEN: ${{ secrets.harbor-token }}
         run: |
           set -euo pipefail
 
-          # Private GHCR package にもアクセスできるように認証する。
-          echo "$GITHUB_TOKEN" \
-            | crane auth login ghcr.io \
-                --username "$GITHUB_ACTOR" \
-                --password-stdin
+          REGISTRY="${IMAGE%%/*}"
+
+          case "$REGISTRY" in
+            ghcr.io)
+              echo "Authenticating to GHCR..."
+
+              echo "$GITHUB_TOKEN" \
+                | crane auth login "$REGISTRY" \
+                    --username "$GITHUB_ACTOR" \
+                    --password-stdin
+              ;;
+
+            registry.uniproject.jp)
+              echo "Authenticating to Harbor..."
+
+              echo "$HARBOR_TOKEN" \
+                | crane auth login "$REGISTRY" \
+                    --username "$HARBOR_USERNAME" \
+                    --password-stdin
+              ;;
+
+            *)
+              echo "::error::Unsupported registry: $REGISTRY"
+              exit 1
+              ;;
+          esac
 
           DIGEST="$(crane digest "${IMAGE}:${TAG}")"
 
           if [[ ! "$DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]; then
-            echo "::error::Invalid image digest: $DIGEST"
+            echo "::error::Invalid image digest"
             exit 1
           fi
 
@@ -367,7 +429,6 @@ jobs:
           for attempt in 1 2 3; do
             echo "Push attempt ${attempt}/3"
 
-            # 最新の main の commit SHA を取得
             PARENT_SHA="$(
               gh api "${API}/git/ref/heads/main" \
                 --jq '.object.sha'
@@ -375,7 +436,6 @@ jobs:
 
             echo "Base commit: ${PARENT_SHA}"
 
-            # 最新 commit を基準に対象ファイルを取得
             gh api \
               --method GET \
               "${API}/contents/${KUSTOMIZATION}" \
@@ -400,7 +460,6 @@ jobs:
               exit 1
             fi
 
-            # digest を更新
             IMAGE="$IMAGE" DIGEST="$DIGEST" \
               yq -i '
                 (
@@ -412,7 +471,6 @@ jobs:
                 )
               ' "$UPDATED_FILE"
 
-            # 変更がなければ終了
             ORIGINAL_FILE="${TMP_DIR}/original.yaml"
 
             gh api \
@@ -428,7 +486,6 @@ jobs:
               exit 0
             fi
 
-            # Git Blob を作成
             BLOB_REQUEST="$(
               jq -n \
                 --rawfile content "$UPDATED_FILE" \
@@ -447,7 +504,6 @@ jobs:
                     --jq '.sha'
             )"
 
-            # Git Tree を作成
             TREE_REQUEST="$(
               jq -n \
                 --arg path "$KUSTOMIZATION" \
@@ -478,8 +534,6 @@ jobs:
                     --jq '.sha'
             )"
 
-            # Git Commit を作成
-            # author / committer / signature は意図的に指定しない
             COMMIT_REQUEST="$(
               jq -n \
                 --arg message "chore: update ${IMAGE} digest" \
@@ -507,7 +561,6 @@ jobs:
               exit 1
             fi
 
-            # GitHub による Bot Signature を検証
             if ! jq -e '.verification.verified == true' \
               <<< "$COMMIT_RESPONSE" > /dev/null; then
               REASON="$(
@@ -521,8 +574,6 @@ jobs:
 
             echo "Verified bot signature: ${COMMIT_SHA}"
 
-            # main の ref を更新
-            # force=false により non-fast-forward 更新を拒否
             REF_REQUEST="$(
               jq -n \
                 --arg sha "$COMMIT_SHA" \

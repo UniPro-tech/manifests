@@ -8,4 +8,4 @@ resources:
 images:
   - name: hofu-2027-front
     newName: registry.uniproject.jp/official/hofu-2027
-    digest: sha256:14d8f8e08e76fdf66d1fdf971faca252b217acb0d9852dd643f0a6f218dc537e
+    digest: sha256:fcbf5641b7cbe3b25b8a647686377bb9fc4f981f2156543f19690a1a57f2589c

@@ -303,37 +303,49 @@ jobs:
       - name: Commit and push
         shell: bash
         env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          REPOSITORY: UniPro-tech/manifests
           KUSTOMIZATION: ${{ inputs.kustomization }}
           IMAGE: ${{ inputs.image }}
           DIGEST: ${{ steps.digest.outputs.digest }}
         run: |
           set -euo pipefail
 
-          git config user.name "UniPro-tech Image Updater"
-          git config user.email "image-updater@users.noreply.github.com"
+          API="repos/${REPOSITORY}"
+
+          TMP_DIR="$(mktemp -d)"
+          trap 'rm -rf "$TMP_DIR"' EXIT
+
+          UPDATED_FILE="${TMP_DIR}/kustomization.yaml"
 
           for attempt in 1 2 3; do
             echo "Push attempt ${attempt}/3"
 
-            # 他の更新が先に main に入っていた場合に備えて、
-            # 毎回最新の main から更新を作り直す。
-            git fetch origin main
-            git reset --hard origin/main
+            # 最新の main の commit SHA を取得
+            PARENT_SHA="$(
+              gh api "${API}/git/ref/heads/main" \
+                --jq '.object.sha'
+            )"
 
-            if [[ ! -f "$KUSTOMIZATION" ]]; then
-              echo "::error::Kustomization file disappeared: $KUSTOMIZATION"
-              exit 1
-            fi
+            echo "Base commit: ${PARENT_SHA}"
 
-            if [[ -L "$KUSTOMIZATION" ]]; then
-              echo "::error::Symbolic links are not allowed"
+            # 最新 commit を基準に対象ファイルを取得
+            gh api \
+              "${API}/contents/${KUSTOMIZATION}" \
+              -f "ref=${PARENT_SHA}" \
+              --jq '.content' \
+              | tr -d '\n' \
+              | base64 --decode > "$UPDATED_FILE"
+
+            if [[ ! -s "$UPDATED_FILE" ]]; then
+              echo "::error::Failed to retrieve kustomization file"
               exit 1
             fi
 
             MATCH_COUNT="$(
               IMAGE="$IMAGE" \
                 yq '[.images[] | select(.newName == strenv(IMAGE))] | length' \
-                  "$KUSTOMIZATION"
+                  "$UPDATED_FILE"
             )"
 
             if [[ "$MATCH_COUNT" != "1" ]]; then
@@ -341,6 +353,7 @@ jobs:
               exit 1
             fi
 
+            # digest を更新
             IMAGE="$IMAGE" DIGEST="$DIGEST" \
               yq -i '
                 (
@@ -350,27 +363,138 @@ jobs:
                   .digest = strenv(DIGEST)
                   | del(.newTag)
                 )
-              ' "$KUSTOMIZATION"
+              ' "$UPDATED_FILE"
 
-            if git diff --quiet; then
+            # 変更がなければ終了
+            ORIGINAL_FILE="${TMP_DIR}/original.yaml"
+
+            gh api \
+              "${API}/contents/${KUSTOMIZATION}" \
+              -f "ref=${PARENT_SHA}" \
+              --jq '.content' \
+              | tr -d '\n' \
+              | base64 --decode > "$ORIGINAL_FILE"
+
+            if cmp -s "$ORIGINAL_FILE" "$UPDATED_FILE"; then
               echo "No changes required."
               exit 0
             fi
 
-            git add -- "$KUSTOMIZATION"
+            # Git Blob を作成
+            BLOB_REQUEST="$(
+              jq -n \
+                --rawfile content "$UPDATED_FILE" \
+                '{
+                  content: $content,
+                  encoding: "utf-8"
+                }'
+            )"
 
-            git commit \
-              -m "chore: update ${IMAGE} digest" \
-              -m "Resolved tag to ${DIGEST}"
+            BLOB_SHA="$(
+              printf '%s' "$BLOB_REQUEST" \
+                | gh api \
+                    --method POST \
+                    "${API}/git/blobs" \
+                    --input - \
+                    --jq '.sha'
+            )"
 
-            if git push origin HEAD:main; then
-              echo "Successfully pushed update to main."
+            # Git Tree を作成
+            TREE_REQUEST="$(
+              jq -n \
+                --arg path "$KUSTOMIZATION" \
+                --arg sha "$BLOB_SHA" \
+                --arg base_tree "$(
+                  gh api "${API}/git/commits/${PARENT_SHA}" \
+                    --jq '.tree.sha'
+                )" \
+                '{
+                  base_tree: $base_tree,
+                  tree: [
+                    {
+                      path: $path,
+                      mode: "100644",
+                      type: "blob",
+                      sha: $sha
+                    }
+                  ]
+                }'
+            )"
+
+            TREE_SHA="$(
+              printf '%s' "$TREE_REQUEST" \
+                | gh api \
+                    --method POST \
+                    "${API}/git/trees" \
+                    --input - \
+                    --jq '.sha'
+            )"
+
+            # Git Commit を作成
+            # author / committer / signature は意図的に指定しない
+            COMMIT_REQUEST="$(
+              jq -n \
+                --arg message "chore: update ${IMAGE} digest" \
+                --arg tree "$TREE_SHA" \
+                --arg parent "$PARENT_SHA" \
+                '{
+                  message: $message,
+                  tree: $tree,
+                  parents: [$parent]
+                }'
+            )"
+
+            COMMIT_RESPONSE="$(
+              printf '%s' "$COMMIT_REQUEST" \
+                | gh api \
+                    --method POST \
+                    "${API}/git/commits" \
+                    --input -
+            )"
+
+            COMMIT_SHA="$(jq -r '.sha' <<< "$COMMIT_RESPONSE")"
+
+            if [[ -z "$COMMIT_SHA" || "$COMMIT_SHA" == "null" ]]; then
+              echo "::error::Failed to create commit"
+              exit 1
+            fi
+
+            # GitHub による Bot Signature を検証
+            if ! jq -e '.verification.verified == true' \
+              <<< "$COMMIT_RESPONSE" > /dev/null; then
+              REASON="$(
+                jq -r '.verification.reason // "unknown"' \
+                  <<< "$COMMIT_RESPONSE"
+              )"
+
+              echo "::error::Commit signature verification failed: ${REASON}"
+              exit 1
+            fi
+
+            echo "Verified bot signature: ${COMMIT_SHA}"
+
+            # main の ref を更新
+            # force=false により non-fast-forward 更新を拒否
+            REF_REQUEST="$(
+              jq -n \
+                --arg sha "$COMMIT_SHA" \
+                '{sha: $sha, force: false}'
+            )"
+
+            if printf '%s' "$REF_REQUEST" \
+              | gh api \
+                  --method PATCH \
+                  "${API}/git/refs/heads/main" \
+                  --input - > /dev/null; then
+
+              echo "Successfully pushed signed update to main."
               exit 0
             fi
 
-            echo "::warning::Push failed. Retrying with latest main..."
+            echo "::warning::Concurrent update or ref update failure. Retrying..."
+
             sleep "$attempt"
           done
 
-          echo "::error::Failed to push after 3 attempts"
+          echo "::error::Failed to update main after 3 attempts"
           exit 1

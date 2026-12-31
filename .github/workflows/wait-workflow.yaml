@@ -8,6 +8,23 @@ on:
         type: string
         required: true
         default: ""
+      initial-delay:
+        description: Initial delay before checking workflow (seconds)
+        type: number
+        required: false
+        default: 10
+
+      poll-interval:
+        description: Interval between workflow checks (seconds)
+        type: number
+        required: false
+        default: 5
+
+      timeout:
+        description: Maximum wait time for workflow (seconds)
+        type: number
+        required: false
+        default: 300
 
 permissions: {}
 
@@ -21,32 +38,57 @@ jobs:
       actions: read
 
     steps:
-      - name: Wait for Docker Build and Push workflow
+      - name: Wait for workflow
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPOSITORY: ${{ github.repository }}
-          BUILD_WORKFLOW: ${{ inputs.wait-workflow }}
+          WAIT_WORKFLOW: ${{ inputs.wait-workflow }}
           EXPECTED_SHA: ${{ github.sha }}
+          INITIAL_DELAY: ${{ inputs.initial-delay }}
+          POLL_INTERVAL: ${{ inputs.poll-interval }}
+          TIMEOUT: ${{ inputs.timeout }}
         run: |
           set -euo pipefail
 
-          if [[ ! "$BUILD_WORKFLOW" =~ ^[A-Za-z0-9._/-]+\.ya?ml$ ]]; then
-            echo "::error::Invalid workflow path: $BUILD_WORKFLOW"
+          if [[ ! "$WAIT_WORKFLOW" =~ ^[A-Za-z0-9._/-]+\.ya?ml$ ]]; then
+            echo "::error::Invalid workflow path: $WAIT_WORKFLOW"
             exit 1
           fi
 
-          echo "Waiting for workflow: $BUILD_WORKFLOW"
+          for value in "$INITIAL_DELAY" "$POLL_INTERVAL" "$TIMEOUT"; do
+            if [[ ! "$value" =~ ^[0-9]+$ ]]; then
+              echo "::error::Timing values must be non-negative integers"
+              exit 1
+            fi
+          done
+
+          if (( POLL_INTERVAL < 1 || TIMEOUT < 1 )); then
+            echo "::error::Poll interval and timeout must be greater than zero"
+            exit 1
+          fi
+
+          echo "Waiting for workflow: $WAIT_WORKFLOW"
           echo "Expected commit: $EXPECTED_SHA"
+          echo "Initial delay: ${INITIAL_DELAY}s"
+          echo "Poll interval: ${POLL_INTERVAL}s"
+          echo "Timeout: ${TIMEOUT}s"
+
+          if (( INITIAL_DELAY > 0 )); then
+            echo "Initial waiting: ${INITIAL_DELAY}s"
+            sleep "$INITIAL_DELAY"
+          fi
 
           RUN_ID=""
+          DEADLINE=$((SECONDS + TIMEOUT))
 
-          # Wait up to 5 minutes for the build workflow to appear.
-          for attempt in $(seq 1 60); do
+          while (( SECONDS < DEADLINE )); do
+            echo "Checking target workflow..."
+
             RUN_ID="$(
               gh run list \
                 --repo "$GH_REPOSITORY" \
-                --workflow "$BUILD_WORKFLOW" \
+                --workflow "$WAIT_WORKFLOW" \
                 --limit 50 \
                 --json databaseId,headSha,status,conclusion \
                 --jq "
@@ -63,22 +105,33 @@ jobs:
               break
             fi
 
-            echo "Workflow not found yet (${attempt}/60)."
-            sleep 5
+            REMAINING=$((DEADLINE - SECONDS))
+
+            if (( REMAINING <= 0 )); then
+              break
+            fi
+
+            WAIT=$POLL_INTERVAL
+            if (( WAIT > REMAINING )); then
+              WAIT=$REMAINING
+            fi
+
+            echo "Target workflow not found. Next check in ${WAIT}s."
+            sleep "$WAIT"
           done
 
           if [[ -z "$RUN_ID" ]]; then
-            echo "::error::No matching workflow found for commit $EXPECTED_SHA"
+            echo "::error::No matching target workflow found within ${TIMEOUT}s"
             exit 1
           fi
 
-          echo "Found build workflow run: $RUN_ID"
+          echo "Found target workflow run: $RUN_ID"
 
           if ! gh run watch "$RUN_ID" \
             --repo "$GH_REPOSITORY" \
             --exit-status; then
-            echo "::error::Workflow failed"
+            echo "::error::Target Workflow failed"
             exit 1
           fi
 
-          echo "Workflow completed successfully."
+          echo "Target workflow completed successfully."

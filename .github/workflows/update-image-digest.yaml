@@ -27,13 +27,11 @@ on:
         type: number
         required: false
         default: 10
-
       build-poll-interval:
         description: Interval between build workflow checks (seconds)
         type: number
         required: false
         default: 5
-
       build-timeout:
         description: Maximum wait time for build workflow (seconds)
         type: number

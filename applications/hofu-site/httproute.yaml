@@ -21,24 +21,13 @@ spec:
       sessionPersistence:
         sessionName: cookie
         type: Cookie
-    # --- 2. /2026 パス ---
-    - matches:
-        - path:
-            type: PathPrefix
-            value: /2026
-      backendRefs:
-        - name: hofu-2026
-          port: 80
-      sessionPersistence:
-        sessionName: cookie
-        type: Cookie
-    # --- 3. ルートパス ---
+    # --- 2. ルートパス ---
     - matches:
         - path:
             type: PathPrefix
             value: /
       backendRefs:
-        - name: hofu-2027
+        - name: hofu-2026
           port: 80
       sessionPersistence:
         sessionName: cookie

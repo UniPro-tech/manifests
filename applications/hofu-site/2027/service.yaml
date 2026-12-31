@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: hofu-2027
+  labels:
+    app: hofu-2027
+spec:
+  selector:
+    app: hofu-2027
+  ports:
+    - protocol: TCP
+      port: 80
+      targetPort: 3000
+  type: ClusterIP

@@ -14,5 +14,5 @@ spec:
 
   # Persistent storage configuration
   storage:
-    storageClass: nfs-learge-retain
+    storageClass: nfs-retain
     size: 5Gi

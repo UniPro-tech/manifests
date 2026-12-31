@@ -12,6 +12,20 @@
         "ghcr.io/unipro-tech/lume-app",
         "ghcr.io/unipro-tech/lume-worker"
       ]
+    },
+    {
+      "repository": "UniPro-tech/hofu-2025",
+      "repositoryId": 911891767,
+      "publishWorkflow": ".github/workflows/update-manifests.yml",
+      "kustomizations": ["applications/hofu-site/2025/kustomization.yaml"],
+      "images": ["registry.uniproject.jp/official/hofu-2025"]
+    },
+    {
+      "repository": "UniPro-tech/hofu-2026",
+      "repositoryId": 1125633281,
+      "publishWorkflow": ".github/workflows/update-manifests.yml",
+      "kustomizations": ["applications/hofu-site/2026/kustomization.yaml"],
+      "images": ["registry.uniproject.jp/official/hofu-2026"]
     }
   ]
 }

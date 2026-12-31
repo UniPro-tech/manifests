@@ -1,0 +1,40 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hofu-2026
+  labels:
+    app: hofu-2026
+spec:
+  selector:
+    matchLabels:
+      app: hofu-2026
+  template:
+    metadata:
+      labels:
+        app: hofu-2026
+    spec:
+      containers:
+        - name: hofu-2026
+          image: hofu-2026-front
+          ports:
+            - containerPort: 3000
+          env:
+            - name: NODE_ENV
+              value: "production"
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: postgresql-storage-class-app
+                  key: uri
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "256Mi"
+            limits:
+              cpu: "750m"
+              memory: "1Gi"
+          envFrom:
+            - secretRef:
+                name: hofu-2026-front-secrets
+      imagePullSecrets:
+        - name: internal-harbor

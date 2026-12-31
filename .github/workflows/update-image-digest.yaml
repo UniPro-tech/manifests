@@ -106,13 +106,9 @@ jobs:
           echo "Poll interval: ${POLL_INTERVAL}s"
           echo "Timeout: ${TIMEOUT}s"
 
-          if (( INITIAL_DELAY > 0 )); then
-            echo "Initial waiting: ${INITIAL_DELAY}s"
-            sleep "$INITIAL_DELAY"
-          fi
-
           RUN_ID=""
           DEADLINE=$((SECONDS + TIMEOUT))
+          FIRST_CHECK=true
 
           while (( SECONDS < DEADLINE )); do
             echo "Checking build workflow..."
@@ -137,13 +133,19 @@ jobs:
               break
             fi
 
+            if [[ "$FIRST_CHECK" == true ]]; then
+              FIRST_CHECK=false
+              WAIT=$INITIAL_DELAY
+            else
+              WAIT=$POLL_INTERVAL
+            fi
+
             REMAINING=$((DEADLINE - SECONDS))
 
             if (( REMAINING <= 0 )); then
               break
             fi
 
-            WAIT=$POLL_INTERVAL
             if (( WAIT > REMAINING )); then
               WAIT=$REMAINING
             fi

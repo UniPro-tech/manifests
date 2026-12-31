@@ -1,13 +1,11 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-
 resources:
   - front.yaml
   - hpa.yaml
   - secrets.yaml
   - service.yaml
-
 images:
   - name: hofu-2026-front
     newName: registry.uniproject.jp/official/hofu-2026
-    newTag: 1.0.2
+    digest: sha256:c3805504027125e272fd8c1551ba75f69aac308e81d5408cd117a796b1cf6ebd

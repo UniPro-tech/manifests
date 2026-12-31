@@ -170,11 +170,6 @@ jobs:
             exit 1
           fi
 
-          if [[ ! "$IMAGE" =~ ^ghcr\.io/[a-z0-9][a-z0-9._/-]*$ ]]; then
-            echo "::error::Invalid GHCR image name: $IMAGE"
-            exit 1
-          fi
-
           if [[ ! "$TAG" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$ ]]; then
             echo "::error::Invalid image tag: $TAG"
             exit 1

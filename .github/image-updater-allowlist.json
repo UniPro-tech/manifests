@@ -1,50 +1,38 @@
 {
   "entries": [
     {
-      "images": [
-        "ghcr.io/unipro-tech/lume-app",
-        "ghcr.io/unipro-tech/lume-worker"
-      ],
+      "repository": "UniPro-tech/Lume",
+      "repositoryId": 1494008171,
+      "publishWorkflow": ".github/workflows/update-manifests.yml",
       "kustomizations": [
         "applications/lume/app/kustomization.yaml",
         "applications/lume/worker/kustomization.yaml"
       ],
-      "publishWorkflow": ".github/workflows/update-manifests.yml",
-      "repository": "UniPro-tech/Lume",
-      "repositoryId": 1494008171
+      "images": [
+        "ghcr.io/unipro-tech/lume-app",
+        "ghcr.io/unipro-tech/lume-worker"
+      ]
     },
     {
-      "images": [
-        "registry.uniproject.jp/official/hofu-2025"
-      ],
-      "kustomizations": [
-        "applications/hofu-site/2025/kustomization.yaml"
-      ],
-      "publishWorkflow": ".github/workflows/update-manifests.yml",
       "repository": "UniPro-tech/hofu-2025",
-      "repositoryId": 911891767
+      "repositoryId": 911891767,
+      "publishWorkflow": ".github/workflows/update-manifests.yml",
+      "kustomizations": ["applications/hofu-site/2025/kustomization.yaml"],
+      "images": ["registry.uniproject.jp/official/hofu-2025"]
     },
     {
-      "images": [
-        "registry.uniproject.jp/official/hofu-2026"
-      ],
-      "kustomizations": [
-        "applications/hofu-site/2026/kustomization.yaml"
-      ],
-      "publishWorkflow": ".github/workflows/update-manifests.yml",
       "repository": "UniPro-tech/hofu-2026",
-      "repositoryId": 1125633281
+      "repositoryId": 1125633281,
+      "publishWorkflow": ".github/workflows/update-manifests.yml",
+      "kustomizations": ["applications/hofu-site/2026/kustomization.yaml"],
+      "images": ["registry.uniproject.jp/official/hofu-2026"]
     },
     {
-      "images": [
-        "registry.uniproject.jp/official/hofu-2027"
-      ],
-      "kustomizations": [
-        "applications/hofu-site/2027/kustomization.yaml"
-      ],
-      "publishWorkflow": ".github/workflows/update-manifests.yml",
       "repository": "UniPro-tech/hofu-2027",
-      "repositoryId": 1501348088
+      "repositoryId": 1501348088,
+      "publishWorkflow": ".github/workflows/update-manifests.yml",
+      "kustomizations": ["applications/hofu-site/2027/kustomization.yaml"],
+      "images": ["registry.uniproject.jp/official/hofu-2027"]
     }
   ]
 }

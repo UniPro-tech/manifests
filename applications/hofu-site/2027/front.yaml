@@ -21,28 +21,13 @@ spec:
           env:
             - name: NODE_ENV
               value: "production"
-            - name: DB_USER
-              valueFrom:
-                secretKeyRef:
-                  name: postgresql-storage-class-app
-                  key: username
             - name: DB_PASSWORD
               valueFrom:
                 secretKeyRef:
                   name: postgresql-storage-class-app
                   key: password
-            - name: DB_HOST
-              valueFrom:
-                secretKeyRef:
-                  name: postgresql-storage-class-app
-                  key: host
-            - name: DB_PORT
-              valueFrom:
-                secretKeyRef:
-                  name: postgresql-storage-class-app
-                  key: port
             - name: DATABASE_URL
-              value: "postgresql://$(DB_USER):$(DB_PASSWORD)@$(DB_HOST):$(DB_PORT)/hofu_2027"
+              value: "postgresql://app:$(DB_PASSWORD)@postgresql-storage-class-rw:5432/hofu_2027"
           resources:
             requests:
               cpu: "250m"

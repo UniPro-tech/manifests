@@ -331,6 +331,7 @@ jobs:
 
             # 最新 commit を基準に対象ファイルを取得
             gh api \
+              --method GET \
               "${API}/contents/${KUSTOMIZATION}" \
               -f "ref=${PARENT_SHA}" \
               --jq '.content' \
@@ -369,6 +370,7 @@ jobs:
             ORIGINAL_FILE="${TMP_DIR}/original.yaml"
 
             gh api \
+              --method GET \
               "${API}/contents/${KUSTOMIZATION}" \
               -f "ref=${PARENT_SHA}" \
               --jq '.content' \

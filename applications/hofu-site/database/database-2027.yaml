@@ -1,0 +1,9 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: hofu-2027
+spec:
+  name: hofu_2027
+  owner: app
+  cluster:
+    name: postgresql-storage-class

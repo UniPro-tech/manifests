@@ -26,6 +26,13 @@
       "publishWorkflow": ".github/workflows/update-manifests.yml",
       "kustomizations": ["applications/hofu-site/2026/kustomization.yaml"],
       "images": ["registry.uniproject.jp/official/hofu-2026"]
+    },
+    {
+      "repository": "UniPro-tech/hofu-2027",
+      "repositoryId": 1501348088,
+      "publishWorkflow": ".github/workflows/update-manifests.yml",
+      "kustomizations": ["applications/hofu-site/2027/kustomization.yaml"],
+      "images": ["registry.uniproject.jp/official/hofu-2027"]
     }
   ]
 }

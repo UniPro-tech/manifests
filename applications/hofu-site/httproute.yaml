@@ -10,13 +10,13 @@ spec:
   hostnames:
     - "hofu.uniproject.jp"
   rules:
-    # --- 1. /2025 パス ---
+    # --- 1. /2026 パス ---
     - matches:
         - path:
             type: PathPrefix
-            value: /2025
+            value: /2026
       backendRefs:
-        - name: hofu-2025
+        - name: hofu-2026
           port: 80
       sessionPersistence:
         sessionName: cookie
@@ -27,7 +27,7 @@ spec:
             type: PathPrefix
             value: /
       backendRefs:
-        - name: hofu-2026
+        - name: hofu-2027
           port: 80
       sessionPersistence:
         sessionName: cookie

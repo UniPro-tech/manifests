@@ -1,4 +1,4 @@
-name: Update Image Digest
+name: Update Image Digest in Kubernetes Manifest
 
 on:
   workflow_call:

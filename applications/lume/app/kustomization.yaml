@@ -9,4 +9,4 @@ resources:
 images:
   - name: lume-app
     newName: ghcr.io/unipro-tech/lume-app
-    digest: sha256:10cb72848fb97e617ac7e3b4f4b3449030de1e647f960cf62661f1fb72b8d8bf
+    digest: sha256:27c396a2cd86887680b42b3629b17e590f2edf3c14b7a81b9fc1f75bdaeaaada
